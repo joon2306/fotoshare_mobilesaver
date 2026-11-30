@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       sign:
-        description: "Sign the app and produce an installable .ipa (needs the signing secrets). Untick to only check that the app compiles."
+        description: "Sign with the paid developer account (needs the signing secrets). Untick for an unsigned .ipa to install with AltStore."
         type: boolean
         default: true
   push:
@@ -59,7 +59,21 @@ jobs:
         if: env.SIGN != 'true'
         run: |
           flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
-          echo "::notice::The iOS app compiled. This unsigned build cannot be installed on an iPhone; run again with signing to get an .ipa."
+          # Package as an unsigned .ipa. AltStore signs it with a free Apple ID when installing.
+          mkdir -p build/unsigned/Payload
+          cp -R build/ios/iphoneos/Runner.app build/unsigned/Payload/
+          (cd build/unsigned && zip -qry fotoshare_saver_unsigned.ipa Payload)
+          ls -la build/unsigned/fotoshare_saver_unsigned.ipa
+          echo "::notice::Unsigned .ipa built. Install it with AltStore (see docs/ios-altstore.md); it can't be installed directly."
+
+      - name: Upload unsigned ipa
+        if: env.SIGN != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: fotoshare-saver-ios-unsigned-${{ github.run_number }}
+          path: build/unsigned/fotoshare_saver_unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Check signing secrets
         if: env.SIGN == 'true'
