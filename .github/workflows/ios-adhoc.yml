@@ -8,6 +8,11 @@ name: iOS ad hoc build
 
 on:
   workflow_dispatch:
+    inputs:
+      sign:
+        description: "Sign the app and produce an installable .ipa (needs the signing secrets). Untick to only check that the app compiles."
+        type: boolean
+        default: true
   push:
     tags: ["ios-v*"]
 
@@ -21,6 +26,8 @@ concurrency:
 env:
   FLUTTER_VERSION: "3.50.1"
   BUNDLE_ID: com.fotoshare.fotoshareSaver
+  # Tag builds always sign. Manual runs sign unless "sign" is unticked.
+  SIGN: ${{ github.event_name != 'workflow_dispatch' || inputs.sign }}
 
 jobs:
   build:
@@ -28,7 +35,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Use the newest installed Xcode
         run: |
@@ -48,7 +55,14 @@ jobs:
           flutter pub get
           flutter test
 
+      - name: Compile without signing
+        if: env.SIGN != 'true'
+        run: |
+          flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+          echo "::notice::The iOS app compiled. This unsigned build cannot be installed on an iPhone; run again with signing to get an .ipa."
+
       - name: Check signing secrets
+        if: env.SIGN == 'true'
         env:
           P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
@@ -62,6 +76,7 @@ jobs:
           exit $missing
 
       - name: Install distribution certificate
+        if: env.SIGN == 'true'
         env:
           P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
@@ -80,6 +95,7 @@ jobs:
           echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
 
       - name: Install ad hoc provisioning profile
+        if: env.SIGN == 'true'
         env:
           PROFILE: ${{ secrets.IOS_ADHOC_PROFILE_BASE64 }}
         run: |
@@ -97,6 +113,7 @@ jobs:
           echo "Installed profile '$NAME' ($UUID)"
 
       - name: Configure manual signing for the Runner target
+        if: env.SIGN == 'true'
         env:
           TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
@@ -122,6 +139,7 @@ jobs:
           PY
 
       - name: Write export options
+        if: env.SIGN == 'true'
         env:
           TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
         run: |
@@ -143,6 +161,7 @@ jobs:
           EOF
 
       - name: Build ipa
+        if: env.SIGN == 'true'
         run: |
           flutter build ipa --release \
             --build-number=${{ github.run_number }} \
@@ -150,7 +169,8 @@ jobs:
           ls -la build/ios/ipa
 
       - name: Upload ipa
-        uses: actions/upload-artifact@v4
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
         with:
           name: fotoshare-saver-ios-adhoc-${{ github.run_number }}
           path: build/ios/ipa/*.ipa

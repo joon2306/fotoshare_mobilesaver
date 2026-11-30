@@ -95,6 +95,8 @@ GitHub → **Actions** → **iOS ad hoc build** → **Run workflow**. Or push a 
 git tag ios-v1.0.0 && git push origin ios-v1.0.0
 ```
 
+To only check that the app compiles (no secrets needed, nothing to install), untick **Sign the app** when starting the run, or run `gh workflow run ios-adhoc.yml -f sign=false`.
+
 A build takes roughly 10–20 minutes. It runs `flutter test` first, so a failing test stops the build. When it finishes, open the run and download the artifact **fotoshare-saver-ios-adhoc-N** (a zip containing the `.ipa`). Artifacts are kept for 7 days.
 
 ## Installing on the iPhone (from Windows)
