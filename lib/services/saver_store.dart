@@ -112,7 +112,9 @@ class SaverStore {
   Future<void>? _heartbeat;
   Timer? _heartbeatDue;
   DateTime? _lastHeartbeat;
-  String? _appVersion;
+  static const _appId = 'fotoshare_saver';
+  Future<String>? _appVersion;
+  Future<String> _version() => _appVersion ??= bridge.appVersion();
   bool _scheduleHeartbeatPending = false;
   bool _disposed = false;
 
@@ -566,16 +568,17 @@ class SaverStore {
           : windows.isNotEmpty
           ? 'waiting'
           : 'idle';
-      _appVersion ??= await bridge.appVersion();
+      final version = await _version();
       final abort = Completer<void>();
       final request =
           http.AbortableRequest('POST', uri, abortTrigger: abort.future)
             ..headers['Authorization'] = 'Bearer $token'
+            ..headers['X-Fotoshare-App'] = '$_appId/$version'
             ..headers['Content-Type'] = 'application/json'
             ..body = jsonEncode({
               'state': state,
               'pendingUploads': pending,
-              'appVersion': _appVersion,
+              'appVersion': version,
               'platform': Platform.operatingSystem,
               'windows': [
                 for (final event in windows)
@@ -634,6 +637,7 @@ class SaverStore {
     final digest = await sha256.bind(f.openRead()).first;
     final headers = {
       'Authorization': 'Bearer $deviceToken',
+      'X-Fotoshare-App': '$_appId/${await _version()}',
       'Content-Type': 'application/json',
     };
 
@@ -814,8 +818,12 @@ class SaverStore {
     final response = await _client
         .post(
           uri.resolve('/api/pair'),
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Fotoshare-App': '$_appId/${await _version()}',
+          },
           body: jsonEncode({
+            'app': _appId,
             'deviceName': deviceName,
             'pairingToken': data['pairingToken'],
           }),

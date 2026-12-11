@@ -37,8 +37,15 @@ class NativeBridge {
   Future<void> warnIosPhotosLost() =>
       _channel.invokeMethod<void>('warnIosPhotosLost');
 
-  Future<String> appVersion() async =>
-      await _channel.invokeMethod<String>('appVersion') ?? 'unknown';
+  Future<String> appVersion() async {
+    try {
+      return await _channel.invokeMethod<String>('appVersion') ?? 'unknown';
+    } on MissingPluginException {
+      return 'unknown';
+    } on PlatformException {
+      return 'unknown';
+    }
+  }
 
   Future<void> syncIosReminders(Iterable<BoothEvent> events) =>
       _channel.invokeMethod<void>('syncIosReminders', [
